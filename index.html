@@ -639,7 +639,7 @@ function alertas(todas) {
       out.push({ pot: p.n, act: pol.act, est, d, pol, quedan: pol.fin - d });
     });
   });
-  const orden = { '🛰 REVISAR':-2, 'ENTRÓ EN RETIRO':-1, 'VENCIDO':0, 'VENCE HOY':1, 'POR HACER':2, 'PRÓXIMO':3 };
+  const orden = { 'ENTRÓ EN RETIRO':-1, 'VENCIDO':0, 'VENCE HOY':1, 'POR HACER':2, '🛰 REVISAR':3, 'PRÓXIMO':4 };   // primero las de manejo, en el orden de atención; el satélite después (Mauricio 27 dic)
   return out0.concat(out).sort((a, b) => orden[a.est] - orden[b.est] || a.quedan - b.quedan);
 }
 function pintarAlertas() {

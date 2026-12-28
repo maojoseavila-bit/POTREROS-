@@ -347,7 +347,7 @@ function alertasHoy(r) {
     const caida = Number(s.va) - Number(s.v); if (!(caida >= 0.10) || dias(s.f, hoy) > 21 || fl.ocup) return;
     if (fl.ev.some(e => (e.act === 'ENTRADA' || e.act === 'SALIDA' || e.act === 'OTRO') && e.fecha >= sumar(s.fa, -6) && e.fecha <= s.f)) return;
     out.push({ pot: fl.n, act: 'SATELITE', d: dias(s.f, hoy), est: '🛰 REVISAR', txt: 'NDVI ' + String(s.va).replace('.', ',') + ' → ' + String(s.v).replace('.', ',') + ' (' + fc(s.fa) + ' a ' + fc(s.f) + ')' }); });
-  const o = { '🛰 REVISAR':-1, 'VENCIDO':0, 'VENCE HOY':1, 'POR HACER':2 };
+  const o = { 'VENCIDO':0, 'VENCE HOY':1, 'POR HACER':2, '🛰 REVISAR':3 };   // primero manejo, el satélite después (Mauricio 27 dic)
   return out.sort((a,b) => o[a.est] - o[b.est] || b.d - a.d);
 }
 function pintarMapa(r, cLote) {
