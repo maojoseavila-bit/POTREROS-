@@ -470,11 +470,32 @@ function guardar(salidas) {
   pantalla('¿Seguro que quiere guardar?',
     `<div class="estado" style="background:#eef6ee;font-size:22px;font-weight:700">${resumenBorrador()}</div>`
     + (salidas.length ? `<div class="estado" style="background:#eef6ee">También se anota que el lote ${esc(b.lote)} salió de ${salidas.map(esc).join(', ')}.</div>` : '')
+    + dosis(b)
     + (ya.length ? `<div class="estado" style="background:#fff3cd;font-weight:700">⚠ Esto ya está anotado ${b.fecha === hoyStr() ? 'hoy' : 'ese día'}${b.pot ? ' en este potrero' : ''}${ya[0].per ? ' (' + esc(ya[0].per) + ')' : ''}. Guarde solo si es otra vez.</div>` : '')
     + `<div class="rej"><button class="bt b-ok" style="min-height:96px;font-size:26px" onclick="this.disabled=true;guardarYa(pendSal)">✔ SÍ, GUARDAR</button>
        <button class="bt b-gris" style="min-height:96px;font-size:26px" onclick="borrador=null;${b.pot ? 'abrirPotrero(sel)' : 'cerrarPanel()'}">✕ NO</button></div>`);
 }
 let pendSal = [];
+// dosis generales para el potrero (CONFIG y hoja RECETA FUMIGACION; Mauricio las cambia según mercancía e inventario)
+const n1c = x => (Math.round(x * 10) / 10).toString().replace('.', ',');
+function cant(d, u) {   // 1500 ml -> 1,5 L ; 1000 g -> 1 kg
+  if ((u === 'ml' || u === 'g') && d >= 1000) return n1c(d / 1000) + ' ' + (u === 'ml' ? 'L' : 'kg');
+  return n1c(d) + ' ' + u;
+}
+function dosis(b) {
+  const p = pots.find(x => x.n === b.pot); if (!p || !p.m2) return '';
+  const ha = p.m2 / 10000;
+  if ((b.act === 'FERTILIZACION' || b.act === 'ABONO') && yo.bultosHa)
+    return `<div class="estado" style="background:#f1ecfa">Dosis general: ${n1c(yo.bultosHa)} bultos/ha → <b>${n1c(Math.round(ha * yo.bultosHa * 2) / 2)} bultos</b> para ${n1c(ha)} ha</div>`;
+  if (b.act !== 'FUMIGACION' || !yo.lHa) return '';
+  const L = ha * yo.lHa, tq = (yo.tanques && yo.tanques.length ? yo.tanques : [200, 400, 600]);
+  const rec = yo.receta || [];
+  return `<div class="estado" style="background:#fdeee3">Mezcla: ${yo.lHa} L/ha → <b>${Math.round(L)} L</b> para ${n1c(ha)} ha (${tq.map(t => Math.ceil(L / t) + ' de ' + t + ' L').join(' · ')})`
+    + (rec.length ? `<details style="margin-top:6px"><summary style="font-weight:700">Ver receta (en este orden, agitando siempre)</summary>
+      <table style="width:100%;border-collapse:collapse;font-size:15px;margin-top:6px"><tr><th style="text-align:left">Producto</th>${tq.map(t => `<th style="text-align:right">${t} L</th>`).join('')}</tr>
+      ${rec.map(r => `<tr style="border-top:1px solid #e6d3c4"><td>${esc(r.p)}${r.nota ? '<br><small>' + esc(r.nota) + '</small>' : ''}</td>${tq.map(t => `<td style="text-align:right;white-space:nowrap;font-weight:400">${cant(r.d * t / 200, r.u)}</td>`).join('')}</tr>`).join('')}
+      </table><small>La dosis base es por cada 200 L. Use la columna de su fumigadora.</small></details>` : '') + '</div>';
+}
 function guardarYa(salidas) {
   const b = borrador; if (!b) return;   // un segundo toque no crea otro registro
   delete b._unidad;
@@ -543,9 +564,25 @@ function restricciones(evs) {
 }
 function enRetiro(n, fecha) { const r = restricciones()[n]; return r && fecha >= r.desde && fecha < r.hasta ? r : null; }
 
+// rotación de la finca = mediana de días entre dos entradas al mismo potrero (últimos 120 días, mínimo 5 datos); null = aún sin datos
+function rotacionDe(evs) {
+  const lim = hoyStr(120), por = {}, dif = [];
+  (evs || []).forEach(e => { if (e.act === 'ENTRADA' && e.pot && e.fecha >= lim) (por[e.pot] = por[e.pot] || new Set()).add(e.fecha); });
+  Object.values(por).forEach(s => { const f = [...s].sort(); let prev = null;
+    f.forEach(x => { if (prev && diasEntre(prev, x) >= 7) { dif.push(diasEntre(prev, x)); prev = x; } else if (!prev) prev = x; }); });
+  if (dif.length < 5) return null;
+  dif.sort((a, b) => a - b); return dif[Math.floor(dif.length / 2)];
+}
+// reglas que dependen de la rotación (hoja POLITICAS, columna I): MENOR DE n / n O MÁS
+function aplicaRot(p, rot) {
+  if (p.rotMenor != null) return rot != null && rot < p.rotMenor;
+  if (p.rotDesde != null) return rot == null || rot >= p.rotDesde;
+  return true;
+}
 /* --- alertas según las políticas de manejo (hoja POLITICAS) --- */
 function alertas(todas) {
-  const pols = (yo.politicas || []).filter(p => p.act !== 'NO ENTRAR' && (p.finca === 'TODAS' || p.finca === yo.finca));
+  const rot = rotacionDe(evTodos());
+  const pols = (yo.politicas || []).filter(p => p.act !== 'NO ENTRAR' && (p.finca === 'TODAS' || p.finca === yo.finca) && aplicaRot(p, rot));
   const ret = restricciones(), out0 = [];
   // entradas anotadas durante un retiro: las ve quien tiene todos los oficios (supervisión)
   if (todas || (yo.oficios || []).includes('TODOS') || !(yo.oficios || []).length) {

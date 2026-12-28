@@ -83,6 +83,7 @@ const fstr = d => d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'
 const hoyStr = (n=0) => { const d=new Date(); d.setDate(d.getDate()-n); return fstr(d); };
 const sumar = (f,n) => { const d=new Date(f+'T12:00'); d.setDate(d.getDate()+n); return fstr(d); };
 const dias = (a,b) => Math.round((new Date(b+'T12:00') - new Date(a+'T12:00'))/86400000);
+const diasEntre = dias;
 const fc = f => f ? f.slice(8,10)+'/'+f.slice(5,7) : '';
 const n1 = x => (Math.round(x*10)/10).toLocaleString('es-CO');
 const pct = x => isFinite(x) ? Math.round(x*100) + ' %' : '–';
@@ -97,7 +98,22 @@ let yo = LS.get('yo', null), datos = {}, finca = 'TODAS', empresa = 'TODAS', per
 
 /* ---------- cálculo ---------- */
 const igual = (a, b) => a === b || ((a === 'ABONO' || a === 'FERTILIZACION') && (b === 'ABONO' || b === 'FERTILIZACION'));
-function polsDe(f) { return (yo.politicas || []).filter(p => p.finca === 'TODAS' || p.finca === f); }
+// rotación de la finca = mediana de días entre dos entradas al mismo potrero (últimos 120 días, mínimo 5 datos); null = aún sin datos
+function rotacionDe(evs) {
+  const lim = hoyStr(120), por = {}, dif = [];
+  (evs || []).forEach(e => { if (e.act === 'ENTRADA' && e.pot && e.fecha >= lim) (por[e.pot] = por[e.pot] || new Set()).add(e.fecha); });
+  Object.values(por).forEach(s => { const f = [...s].sort(); let prev = null;
+    f.forEach(x => { if (prev && diasEntre(prev, x) >= 7) { dif.push(diasEntre(prev, x)); prev = x; } else if (!prev) prev = x; }); });
+  if (dif.length < 5) return null;
+  dif.sort((a, b) => a - b); return dif[Math.floor(dif.length / 2)];
+}
+// reglas que dependen de la rotación (hoja POLITICAS, columna I): MENOR DE n / n O MÁS
+function aplicaRot(p, rot) {
+  if (p.rotMenor != null) return rot != null && rot < p.rotMenor;
+  if (p.rotDesde != null) return rot == null || rot >= p.rotDesde;
+  return true;
+}
+function polsDe(f) { const rot = rotacionDe(datos[f] && datos[f].ev); return (yo.politicas || []).filter(p => (p.finca === 'TODAS' || p.finca === f) && aplicaRot(p, rot)); }
 function estado(f) {
   const d = datos[f], hoy = hoyStr(), D = yo.descanso || 45;
   const ev = d.ev.slice().sort((a,b) => a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : (a.reg||0)-(b.reg||0));
