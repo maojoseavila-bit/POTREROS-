@@ -469,11 +469,7 @@ function confirmar(seguir) {
   if (b.act === 'ENTRADA' && !esInicial(b)) {
     const { donde } = calcular();
     const antes = (donde[b.lote] || []).filter(n => n !== b.pot);
-    if (antes.length) {
-      return pantalla(`El lote ${esc(b.lote)} figura en ${antes.map(esc).join(', ')}. ¿Salió de allá?`,
-        `<div class="rej"><button class="bt b-sal" onclick="guardar(${JSON.stringify(antes).replace(/"/g, '&quot;')})">SÍ, SALIÓ<small>se anota la salida</small></button>
-         <button class="bt b-gris" onclick="guardar([])">NO<small>está en los dos</small></button></div>`);
-    }
+    if (antes.length) return guardar(antes);   // salida automática del potrero anterior (Mauricio 27 dic); la confirmación lo muestra
   }
   guardar([]);
 }
