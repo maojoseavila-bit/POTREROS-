@@ -706,15 +706,18 @@ async function avisoFumigar(div) {
   const malo = i => { const vent = h.wind_speed_10m[i] > FUM_VIENTO; let ll = false;
     for (let k = i; k < i + FUM_HORAS && k < h.time.length; k++) if (h.precipitation_probability[k] >= FUM_LLUVIA) ll = true;
     return ll ? 'lluvia' : vent ? 'viento' : ''; };
-  const horas = []; h.time.forEach((t, i) => { const H = Number(t.slice(11, 13)); if (t.startsWith(hoy) && H >= Math.max(6, hh) && H <= 16) horas.push({ H, m: malo(i) }); });
+  // después de las 4 p.m. (o sin horas útiles hoy) se muestra el día siguiente, para programar la fumigada desde la tarde
+  const tarde = hh >= 16, dia = tarde ? (() => { const x = new Date(); x.setDate(x.getDate() + 1); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); })() : hoy;
+  const cuando = tarde ? 'mañana' : 'hoy';
+  const horas = []; h.time.forEach((t, i) => { const H = Number(t.slice(11, 13)); if (t.startsWith(dia) && H >= (tarde ? 6 : Math.max(6, hh)) && H <= 16) horas.push({ H, m: malo(i) }); });
   if (!horas.length) { el.innerHTML = ''; return; }
   const buenas = horas.filter(x => !x.m).map(x => x.H);
   const rangos = []; buenas.forEach(H => { const r = rangos[rangos.length - 1]; if (r && r[1] === H - 1) r[1] = H; else rangos.push([H, H]); });
   const fmt = H => (H > 12 ? H - 12 : H) + (H >= 12 ? ' p.m.' : ' a.m.');
-  const ahoraM = horas[0].H === hh || horas[0].H === Math.max(6, hh) ? horas[0].m : '';
+  const ahoraM = !tarde && (horas[0].H === hh || horas[0].H === Math.max(6, hh)) ? horas[0].m : '';
   el.innerHTML = !buenas.length
-    ? `<div class="estado" style="background:#c0392b;color:#fff">🌧 Hoy no conviene fumigar: ${horas.some(x => x.m === 'lluvia') ? 'se espera lluvia' : 'mucho viento'} el resto del día. Se perdería la mezcla.</div>`
-    : `<div class="estado" style="background:${ahoraM ? '#fff3cd' : '#e3f6e8'}">${ahoraM ? '⚠ Ahora no conviene fumigar (' + (ahoraM === 'lluvia' ? 'lluvia probable en las próximas ' + FUM_HORAS + ' horas' : 'viento de más de ' + FUM_VIENTO + ' km/h') + ').<br>' : '☀ '}Buenas horas para fumigar hoy: <b>${rangos.map(r => r[0] === r[1] ? fmt(r[0]) : fmt(r[0]) + ' a ' + fmt(r[1] + 1)).join(', ')}</b></div>`;
+    ? `<div class="estado" style="background:#c0392b;color:#fff">🌧 ${tarde ? 'Mañana' : 'Hoy'} no conviene fumigar: ${horas.some(x => x.m === 'lluvia') ? 'se espera lluvia' : 'mucho viento'} ${tarde ? 'todo el día' : 'el resto del día'}. Se perdería la mezcla.</div>`
+    : `<div class="estado" style="background:${ahoraM ? '#fff3cd' : '#e3f6e8'}">${ahoraM ? '⚠ Ahora no conviene fumigar (' + (ahoraM === 'lluvia' ? 'lluvia probable en las próximas ' + FUM_HORAS + ' horas' : 'viento de más de ' + FUM_VIENTO + ' km/h') + ').<br>' : '☀ '}Buenas horas para fumigar ${cuando}: <b>${rangos.map(r => r[0] === r[1] ? fmt(r[0]) : fmt(r[0]) + ' a ' + fmt(r[1] + 1)).join(', ')}</b></div>`;
 }
 function verAlertas() {
   borrador = null;
