@@ -213,6 +213,7 @@ function colorPot(s, n) {
 /* ================== mapa ================== */
 function iniciarMapa() {
   mapa = L.map('mapa', { zoomControl:false, attributionControl:true, maxZoom:20 });
+  mapa.on('dragstart', () => movioMapa = true);
   capaFoto = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
     { maxZoom:20, maxNativeZoom:19, attribution:'Foto: Esri' });
   if (conFoto) capaFoto.addTo(mapa);
@@ -226,11 +227,15 @@ function pintar() {
   const { st } = calcular();
   const ret = restricciones(), hoy = hoyStr();
   const zoom = mapa.getZoom();
+  // potreros con trabajo pendiente para esta persona (mismas alertas del botón ⚠): borde naranja, rojo si está vencido
+  const pend = {}; alertas(false).forEach(a => { if (!['VENCIDO','VENCE HOY','POR HACER'].includes(a.est)) return;
+    const q = pend[a.pot]; if (!q || a.est === 'VENCIDO') pend[a.pot] = { est: a.est, act: a.act }; });
   pots.forEach(p => {
     const s = st[p.n], c = colorPot(s, p.n);
     const ll = p.c.map(x => [x[1], x[0]]);
     const rr = ret[p.n] && hoy < ret[p.n].hasta && !Object.keys(s.lotes).length ? ret[p.n] : null;
-    const pol = L.polygon(ll, { color: sel === p.n ? '#00e5ff' : rr ? '#c0392b' : '#fff', weight: sel === p.n ? 5 : rr ? 3 : 1.5, dashArray: rr && sel !== p.n ? '6 4' : null,
+    const pe = modo === 'MANEJO' ? pend[p.n] : null;
+    const pol = L.polygon(ll, { color: sel === p.n ? '#00e5ff' : rr ? '#c0392b' : pe ? (pe.est === 'VENCIDO' ? '#ff1744' : '#ff9100') : '#fff', weight: sel === p.n ? 5 : rr ? 3 : pe ? 5 : 1.5, dashArray: rr && sel !== p.n ? '6 4' : null,
       fillColor: rr && modo === 'MANEJO' ? '#c0392b' : c.f, fillOpacity: rr && modo === 'MANEJO' ? .35 : c.o });
     pol.on('click', () => abrirPotrero(p.n));
     pol.addTo(capaPots);
@@ -240,6 +245,7 @@ function pintar() {
     else if (lotes.length) html += lotes.map(l => '<b>' + esc(l) + (s.lotes[l].anim ? ' ' + s.lotes[l].anim : '') + '</b>').join('');
     else if (rr) html += '<b>🚫 ' + fCorta(rr.hasta) + '</b>';
     else if (s.sal) html += '<b>' + diasEntre(s.sal, hoyStr()) + ' d</b>';
+    if (pe && !lotes.length) html += '<b style="background:' + (pe.est === 'VENCIDO' ? '#ff1744' : '#ff9100') + '">⚠ ' + ({ FERTILIZACION:'abonar', ABONO:'abonar', FUMIGACION:'fumigar', SALIDA:'sacar', ENTRADA:'meter ganado', SIEMBRA:'sembrar' }[pe.act] || pe.act.toLowerCase()) + '</b>';
     if (zoom >= 16) L.marker(pol.getBounds().getCenter(), { icon: L.divIcon({ className:'etq', html, iconSize:[90,30], iconAnchor:[45,15] }), interactive:false }).addTo(capaPots);
   });
   pintarAlertas();
@@ -252,12 +258,23 @@ function pintar() {
     return;
   }
   $('leyenda').innerHTML = lotes.map(l => '<i style="background:'+colorLote(l.c)+'"></i>'+esc(l.c)).join(' &nbsp;') +
-    '<br><i style="background:#27ae6066"></i>descansando (días) <i style="background:#f1c40f"></i>más de '+D+' d <i style="background:#c0392b66;border:2px dashed #c0392b"></i>no entrar';
+    '<br><i style="background:#27ae6066"></i>descansando (días) <i style="background:#f1c40f"></i>más de '+D+' d <i style="background:#c0392b66;border:2px dashed #c0392b"></i>no entrar <i style="border:3px solid #ff9100"></i>trabajo pendiente';
 }
 function encuadrar() {
   if (!pots.length) return;
   const b = L.latLngBounds([]); pots.forEach(p => p.c.forEach(x => b.extend([x[1], x[0]])));
   mapa.fitBounds(b, { padding:[10,10] });
+}
+// al abrir: acercamiento intermedio en el que se leen los nombres de los potreros (pedido de Mauricio 27 dic), no toda la finca
+const ZOOM_INICIO = 16; let movioMapa = false;
+function encuadrarInicio() {
+  if (!pots.length) return;
+  const t = L.latLngBounds([]); pots.forEach(p => p.c.forEach(x => t.extend([x[1], x[0]])));
+  if (mapa.getBoundsZoom(t, false, L.point(20, 20)) >= ZOOM_INICIO) { mapa.fitBounds(t, { padding:[10,10], animate:false }); return; }   // finca pequeña: se ve entera
+  // se centra donde está el ganado (potreros ocupados); si no hay, en el centro de la finca
+  const { st } = calcular(), b = L.latLngBounds([]);
+  pots.forEach(p => { if (st[p.n] && Object.keys(st[p.n].lotes).length) p.c.forEach(x => b.extend([x[1], x[0]])); });
+  mapa.setView(b.isValid() ? b.getCenter() : t.getCenter(), ZOOM_INICIO, { animate:false });
 }
 function dentro(pt, poly) {   // pt [lon,lat]
   let r = false;
@@ -733,14 +750,15 @@ function salir() {
 async function cargarFinca(encuadre) {
   $('bFinca').textContent = (yo.finca || 'PASTOREANDO') + (yo.fincas.length > 1 ? ' ▾' : '');
   const cache = LS.get('pots|' + yo.finca, null);
-  sat = LS.get('sat|' + yo.finca, {});
-  if (cache) { pots = cache; evServ = LS.get('ev|' + yo.finca, []); pintar(); if (encuadre) encuadrar(); }
+  sat = LS.get('sat|' + yo.finca, {}); movioMapa = false;
+  if (cache) { pots = cache; evServ = LS.get('ev|' + yo.finca, []); pintar(); if (encuadre) encuadrarInicio(); }
   try {
     const p = await llamar('potreros', yo.codigo, yo.finca);
     pots = p; LS.set('pots|' + yo.finca, p);
-    if (!cache || encuadre) { pintar(); encuadrar(); }
+    if (!cache || encuadre) { pintar(); encuadrarInicio(); }
     if (!p.length) aviso(yo.finca + ' todavía no tiene mapa de potreros. Por ahora solo puede anotar la lluvia.', 9000);
     await actualizar(false);
+    if (encuadre && !movioMapa) encuadrarInicio();   // con los registros ya cargados se centra donde está el ganado
   } catch (e) { if (!cache) aviso('Sin señal. Abra la app con señal la primera vez.', 5000); }
 }
 async function actualizar(avisar) {
