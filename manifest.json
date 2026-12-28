@@ -1,5 +1,5 @@
 {
-  "name": "Potreros - registro de campo", "short_name": "Potreros",
+  "name": "PASTOREANDO", "short_name": "PASTOREANDO",
   "description": "Anotar entradas, salidas, abonos, fumigaciones, siembras y lluvia por potrero",
   "start_url": "./", "scope": "./", "display": "standalone", "orientation": "portrait",
   "background_color": "#ffffff", "theme_color": "#2e6b34", "lang": "es",

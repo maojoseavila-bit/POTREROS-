@@ -7,7 +7,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<title>Potreros</title>
+<title>PASTOREANDO</title>
 <link rel="stylesheet" href="lib/leaflet.css">
 <style>
   :root { --verde:#2e6b34; --rojo:#c0392b; --gris:#f2f2f2; --txt:#1d1d1d; }
@@ -71,7 +71,7 @@
 </head>
 <body>
 <div id="barra">
-  <button class="finca" id="bFinca">Potreros</button>
+  <button class="finca" id="bFinca">PASTOREANDO</button>
   <span id="red">…</span>
   <button class="bbarra" id="bAlertas" style="display:none"></button>
   <button class="bbarra" id="bClima">🌡</button>
@@ -89,7 +89,7 @@
 <div id="fondo"></div>
 <div id="panel"></div>
 <div id="login">
-  <h1>🌱 Potreros</h1>
+  <h1>🌱 PASTOREANDO</h1>
   <p style="font-size:18px">Para entrar abra el enlace personal que le mandaron por WhatsApp.<br>O escriba aquí su código:</p>
   <input id="codigo" autocomplete="off" maxlength="12"><br><br>
   <button class="bt b-ok" style="width:100%" id="bEntrar">ENTRAR</button>
@@ -180,7 +180,8 @@ function evTodos() {
   const h = mios().filter(x => yo && x.finca === yo.finca);
   const anul = new Set(h.filter(x => x.act === 'ANULAR').map(x => x.ref));
   const ids = new Set(evServ.map(e => e.id));
-  const loc = h.filter(x => x.act !== 'ANULAR' && !ids.has(x.id));
+  const t = LS.get('evt|' + yo.finca, 0);   // los ya enviados se muestran desde el servidor (así un registro borrado en la hoja desaparece también del celular)
+  const loc = h.filter(x => x.act !== 'ANULAR' && !ids.has(x.id) && (x.enviado === false || (x.reg || 0) > t));
   return evServ.concat(loc).filter(e => !anul.has(e.id))
     .sort((a,b) => a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : (a.reg||0) - (b.reg||0));
 }
@@ -459,8 +460,24 @@ function confirmar(seguir) {
   }
   guardar([]);
 }
+// pregunta antes de guardar (pedido de Mauricio 27 dic: no guardar con un solo toque) y avisa si ya está anotado ese día
 function guardar(salidas) {
-  const b = borrador; delete b._unidad;
+  const b = borrador; if (!b) return;
+  if (b._fechaElegida) return guardarYa(salidas);   // la pantalla "¿Cuándo?" ya fue la confirmación
+  const ya = evTodos().filter(e => e.act === b.act && e.fecha === b.fecha && (e.pot || '') === (b.pot || '')
+    && (b.act !== 'ENTRADA' && b.act !== 'SALIDA' || (e.lote || '') === (b.lote || '')));
+  pendSal = salidas;
+  pantalla('¿Seguro que quiere guardar?',
+    `<div class="estado" style="background:#eef6ee;font-size:22px;font-weight:700">${resumenBorrador()}</div>`
+    + (salidas.length ? `<div class="estado" style="background:#eef6ee">También se anota que el lote ${esc(b.lote)} salió de ${salidas.map(esc).join(', ')}.</div>` : '')
+    + (ya.length ? `<div class="estado" style="background:#fff3cd;font-weight:700">⚠ Esto ya está anotado ${b.fecha === hoyStr() ? 'hoy' : 'ese día'}${b.pot ? ' en este potrero' : ''}${ya[0].per ? ' (' + esc(ya[0].per) + ')' : ''}. Guarde solo si es otra vez.</div>` : '')
+    + `<div class="rej"><button class="bt b-ok" style="min-height:96px;font-size:26px" onclick="this.disabled=true;guardarYa(pendSal)">✔ SÍ, GUARDAR</button>
+       <button class="bt b-gris" style="min-height:96px;font-size:26px" onclick="borrador=null;${b.pot ? 'abrirPotrero(sel)' : 'cerrarPanel()'}">✕ NO</button></div>`);
+}
+let pendSal = [];
+function guardarYa(salidas) {
+  const b = borrador; if (!b) return;   // un segundo toque no crea otro registro
+  delete b._unidad;
   const nuevos = [];
   salidas.forEach(n => nuevos.push({ id: nuevoId(), reg: Date.now() - 1, act:'SALIDA', pot:n, finca:b.finca, fecha:b.fecha, lote:b.lote }));
   nuevos.push(Object.assign({ id: nuevoId(), reg: Date.now() }, b));
@@ -677,7 +694,7 @@ function salir() {
 
 /* ================== datos y envío ================== */
 async function cargarFinca(encuadre) {
-  $('bFinca').textContent = (yo.finca || 'Potreros') + (yo.fincas.length > 1 ? ' ▾' : '');
+  $('bFinca').textContent = (yo.finca || 'PASTOREANDO') + (yo.fincas.length > 1 ? ' ▾' : '');
   const cache = LS.get('pots|' + yo.finca, null);
   sat = LS.get('sat|' + yo.finca, {});
   if (cache) { pots = cache; evServ = LS.get('ev|' + yo.finca, []); pintar(); if (encuadre) encuadrar(); }
@@ -694,7 +711,7 @@ async function actualizar(avisar) {
   try {
     await enviar();
     const ev = await llamar('eventos', yo.codigo, yo.finca, 180);
-    evServ = ev; LS.set('ev|' + yo.finca, ev);
+    evServ = ev; LS.set('ev|' + yo.finca, ev); LS.set('evt|' + yo.finca, Date.now() - 60000);
     try { sat = await llamar('satelite', yo.codigo, yo.finca) || {}; LS.set('sat|' + yo.finca, sat); } catch (e) {}
     // los registros propios que ya están en el servidor se marcan como enviados
     pintar(); if (avisar) { aviso('✔ Actualizado'); cerrarPanel(); }
