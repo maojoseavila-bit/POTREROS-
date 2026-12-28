@@ -117,7 +117,8 @@ const ACT = {
   ENTRADA:{t:'ENTRÓ GANADO', ic:ICONS.ENTRADA, cl:'b-ent'}, SALIDA:{t:'SALIÓ GANADO', ic:ICONS.SALIDA, cl:'b-sal'},
   ABONO:{t:'ABONÓ', ic:ICONS.FERTILIZACION, cl:'b-abo', cod:'A'}, FERTILIZACION:{t:'FERTILIZÓ / ABONÓ', ic:ICONS.FERTILIZACION, cl:'b-fer', cod:'FE'},
   FUMIGACION:{t:'FUMIGÓ', ic:ICONS.FUMIGACION, cl:'b-fum', cod:'FU'}, SIEMBRA:{t:'SEMBRÓ', ic:ICONS.SIEMBRA, cl:'b-sie'},
-  OTRO:{t:'OTRO TRABAJO', ic:ICONS.OTRO, cl:'b-otr', cod:'O'}, LLUVIA:{t:'LLUVIA', ic:ICONS.LLUVIA, cl:'b-llu'}
+  OTRO:{t:'OTRO TRABAJO', ic:ICONS.OTRO, cl:'b-otr', cod:'O'}, LLUVIA:{t:'LLUVIA', ic:ICONS.LLUVIA, cl:'b-llu'},
+  ALTURA:{t:'ALTURA DEL PASTO', ic:'📏', cl:'b-sie'}
 };
 // qué botones ve primero cada oficio (hoja ACCESOS, columna OFICIOS; vacío = TODOS)
 const OFICIOS = {
@@ -334,6 +335,7 @@ function txtEvento(e) {
   if (e.act === 'SIEMBRA') return 'Sembró ' + ({SR:'reygrás', SA:'avena'}[e.cod] || (e.det || 'otra').toLowerCase());
   if (e.act === 'OTRO') return 'Otro: ' + (e.det || '').toLowerCase();
   if (e.act === 'LLUVIA') return 'Lluvia ' + String(e.mm).replace('.', ',') + ' mm';
+  if (e.act === 'ALTURA') return 'Altura del pasto ' + (e.det || '?') + ' cm';
   return a.t.charAt(0) + a.t.slice(1).toLowerCase() + (e.det ? ': ' + e.det.toLowerCase() : '');
 }
 function abrirPotrero(n) {
@@ -356,10 +358,11 @@ function abrirPotrero(n) {
       <button class="chip" style="width:100%;margin-top:10px" onclick="inicial=false;abrirPotrero(sel)">Salir del estado inicial</button>` : `
     <div class="pregunta">¿Qué hizo hoy en este potrero?</div>
     <div class="rej">
-      ${(verTodas ? Object.keys(ACT).filter(a => a !== 'LLUVIA' && a !== 'ABONO') : misActs()).map(a => `<button class="bt ${ACT[a].cl}" onclick="iniciar('${a}')"><span class="ic">${ACT[a].ic}</span>${ACT[a].t}</button>`).join('')}
+      ${(verTodas ? Object.keys(ACT).filter(a => a !== 'LLUVIA' && a !== 'ABONO' && a !== 'ALTURA') : misActs()).map(a => `<button class="bt ${ACT[a].cl}" onclick="iniciar('${a}')"><span class="ic">${ACT[a].ic}</span>${ACT[a].t}</button>`).join('')}
       <button class="bt b-gris" onclick="cerrarPanel()"><span class="ic">↩</span>VOLVER</button>
     </div>
-    ${!verTodas && misActs().length < 6 ? `<button class="chip" style="width:100%;margin-top:10px" onclick="verTodas=true;abrirPotrero(sel)">Otra actividad ▾</button>` : ''}`}
+    ${!verTodas && misActs().length < 6 ? `<button class="chip" style="width:100%;margin-top:10px" onclick="verTodas=true;abrirPotrero(sel)">Otra actividad ▾</button>` : ''}
+    <button class="chip" style="width:100%;margin-top:10px;font-size:18px" onclick="iniciar('ALTURA')">📏 Medir altura del pasto${s.ult.ALTURA ? ' · última: ' + esc(s.ult.ALTURA.det) + ' cm el ' + fCorta(s.ult.ALTURA.fecha) : ''}</button>`}
     ${h.length ? '<div class="hist"><b>Historial</b>' + h.map(e => `<div><span class="f">${fCorta(e.fecha)}</span>${esc(txtEvento(e))}${e.per ? ' <span style="color:#888">· ' + esc(e.per) + '</span>' : ''}${e.enviado === false ? ' <span class="pend">⏳</span>' : ''}</div>`).join('') + '</div>' : ''}`);
 }
 
@@ -394,6 +397,8 @@ function iniciar(act) {
   if (act === 'SIEMBRA') return pantalla('¿Qué sembró?', '<div class="rej tres">' + SIEMBRAS.map(x => `<button class="bt b-sie" onclick="borrador.cod='${x.c}';${x.pide ? "pedirTexto('¿Qué sembró?')" : 'confirmar()'}">${x.t}</button>`).join('') + '</div>');
   if (act === 'OTRO') { const ops = (yo.otros && yo.otros.length ? yo.otros : OTROS_DEF);
     return pantalla('¿Qué trabajo hizo?', '<div class="rej">' + ops.map(o => `<button class="bt b-otr" onclick="${o === 'OTRO' ? "pedirTexto('Escriba o dicte qué hizo')" : `borrador.det='${esc(o)}';confirmar()`}">${esc(o)}</button>`).join('') + '</div>'); }
+  if (act === 'ALTURA') return pantalla('📏 ¿Qué altura tiene el pasto en ' + esc(sel) + '?<br><small style="font-weight:400">Mida con la regla en varios puntos y tome la altura más común</small>',
+    '<div class="rej tres">' + [5,10,15,20,25,30,35,40,50].map(c => `<button class="bt b-sie" style="min-height:70px;font-size:24px" onclick="borrador.det='${c}';confirmar()">${c} cm</button>`).join('') + '</div>');
   if (act === 'LLUVIA') { borrador.pot = '';
     const ya = evTodos().filter(e => e.act === 'LLUVIA' && e.fecha === hoyStr());
     const r = pasoNumero('🌧 ¿Cuántos milímetros marcó el pluviómetro?', 'mm', true);
@@ -661,6 +666,56 @@ function pintarAlertas() {
   b.style.background = a.some(x => x.est === '🛰 REVISAR') ? '#6c3483' : a.some(x => x.est === 'ENTRÓ EN RETIRO' || x.est === 'VENCIDO' || x.est === 'VENCE HOY') ? '#c0392b' : '#e67e22';
 }
 const VERBO = { FERTILIZACION:'fertilizar o abonar', ABONO:'fertilizar o abonar', FUMIGACION:'fumigar', SALIDA:'sacar el lote', ENTRADA:'meter ganado', SIEMBRA:'sembrar', OTRO:'otro trabajo' };
+
+/* --- siguiente potrero sugerido (idea de "listo para pastorear" de Pasture.io, con los datos que ya tiene la app) ---
+   Sirve el potrero vacío, sin retiro, con las labores al día; primero el de más días de descanso; empata el de mejor NDVI.
+   Si el lote tiene historia (3 o más potreros en 120 días), se busca entre los potreros por donde suele rotar. */
+function sugeridos(lote, n, excl) {
+  const { st } = calcular(), ret = restricciones(), hoy = hoyStr(), ev = evTodos();
+  const usados = new Set(ev.filter(e => e.act === 'ENTRADA' && e.lote === lote && e.fecha >= hoyStr(120)).map(e => e.pot));
+  const pend = {}; alertas(true).forEach(a => { if (['VENCIDO','VENCE HOY','POR HACER','PRÓXIMO'].includes(a.est) && a.act !== 'ENTRADA' && a.act !== 'SATELITE') pend[a.pot] = 1; });
+  const pideFum = (yo.politicas || []).some(q => q.act === 'FUMIGACION' && q.desde === 'SALIDA' && (q.finca === 'TODAS' || q.finca === yo.finca));
+  const fumDesp = n => ev.some(e => e.pot === n && e.act === 'FUMIGACION' && e.fecha >= st[n].sal);   // ya se fumigó después de la última salida
+  let c = pots.filter(p => st[p.n] && !Object.keys(st[p.n].lotes).length && st[p.n].sal && !(ret[p.n] && hoy < ret[p.n].hasta) && !pend[p.n] && (!pideFum || fumDesp(p.n)) && !(excl && excl.has(p.n)));
+  if (usados.size >= 3) { const z = c.filter(p => usados.has(p.n)); if (z.length) c = z; }
+  return c.map(p => { const a = st[p.n].ult.ALTURA; return { n: p.n, d: diasEntre(st[p.n].sal, hoy), nd: sat[p.n] && sat[p.n].NDVI ? Number(sat[p.n].NDVI.v) : null,
+      alt: a && diasEntre(a.fecha, hoy) <= 10 ? Number(a.det) : null }; })
+    .sort((a, b) => (b.alt != null && a.alt != null ? b.alt - a.alt : 0) || b.d - a.d || (b.nd || 0) - (a.nd || 0)).slice(0, n || 3);
+}
+const corto = n => n.replace(/^(FAGUA|MANANTIAL|ESPERANZA) /, m => m[0] + ' ');
+function txtSug(x) { return '<b>' + esc(corto(x.n)) + '</b> (' + x.d + ' d' + (x.alt != null ? ', ' + x.alt + ' cm' : '') + (x.nd != null ? ', NDVI ' + String(x.nd).replace('.', ',') : '') + ')'; }
+
+/* --- clima para fumigar: con el pronóstico por hora de Open-Meteo (el mismo del botón 🌡) ---
+   Propuesta de reglas (se ajustan): no fumigar si la probabilidad de lluvia pasa de 50 % en las 4 horas siguientes, o con viento de más de 15 km/h. */
+const FUM_LLUVIA = 50, FUM_HORAS = 4, FUM_VIENTO = 15;
+async function climaHoras() {
+  let d = LS.get('climaH|' + yo.finca, null);
+  if (d && Date.now() - d._leido < 3600000) return d;
+  const b = L.latLngBounds([]); pots.forEach(p => p.c.forEach(x => b.extend([x[1], x[0]]))); if (!b.isValid()) return d; const c = b.getCenter();
+  try {
+    const r = await fetch('https://api.open-meteo.com/v1/forecast?latitude=' + c.lat.toFixed(4) + '&longitude=' + c.lng.toFixed(4) +
+      '&hourly=precipitation_probability,precipitation,wind_speed_10m&timezone=America%2FBogota&forecast_days=2');
+    if (!r.ok) throw 0; d = await r.json(); d._leido = Date.now(); LS.set('climaH|' + yo.finca, d);
+  } catch (e) {}
+  return d;
+}
+async function avisoFumigar(div) {
+  const d = await climaHoras(); const el = $(div); if (!el) return;
+  if (!d || !d.hourly) { el.innerHTML = ''; return; }
+  const h = d.hourly, ahora = new Date(), hoy = hoyStr(), hh = ahora.getHours();
+  const malo = i => { const vent = h.wind_speed_10m[i] > FUM_VIENTO; let ll = false;
+    for (let k = i; k < i + FUM_HORAS && k < h.time.length; k++) if (h.precipitation_probability[k] >= FUM_LLUVIA) ll = true;
+    return ll ? 'lluvia' : vent ? 'viento' : ''; };
+  const horas = []; h.time.forEach((t, i) => { const H = Number(t.slice(11, 13)); if (t.startsWith(hoy) && H >= Math.max(6, hh) && H <= 16) horas.push({ H, m: malo(i) }); });
+  if (!horas.length) { el.innerHTML = ''; return; }
+  const buenas = horas.filter(x => !x.m).map(x => x.H);
+  const rangos = []; buenas.forEach(H => { const r = rangos[rangos.length - 1]; if (r && r[1] === H - 1) r[1] = H; else rangos.push([H, H]); });
+  const fmt = H => (H > 12 ? H - 12 : H) + (H >= 12 ? ' p.m.' : ' a.m.');
+  const ahoraM = horas[0].H === hh || horas[0].H === Math.max(6, hh) ? horas[0].m : '';
+  el.innerHTML = !buenas.length
+    ? `<div class="estado" style="background:#c0392b;color:#fff">🌧 Hoy no conviene fumigar: ${horas.some(x => x.m === 'lluvia') ? 'se espera lluvia' : 'mucho viento'} el resto del día. Se perdería la mezcla.</div>`
+    : `<div class="estado" style="background:${ahoraM ? '#fff3cd' : '#e3f6e8'}">${ahoraM ? '⚠ Ahora no conviene fumigar (' + (ahoraM === 'lluvia' ? 'lluvia probable en las próximas ' + FUM_HORAS + ' horas' : 'viento de más de ' + FUM_VIENTO + ' km/h') + ').<br>' : '☀ '}Buenas horas para fumigar hoy: <b>${rangos.map(r => r[0] === r[1] ? fmt(r[0]) : fmt(r[0]) + ' a ' + fmt(r[1] + 1)).join(', ')}</b></div>`;
+}
 function verAlertas() {
   borrador = null;
   const a = alertas(false), col = { '🛰 REVISAR':'#6c3483', 'ENTRÓ EN RETIRO':'#7b241c', 'VENCIDO':'#c0392b', 'VENCE HOY':'#d35400', 'POR HACER':'#e67e22', 'PRÓXIMO':'#7f8c8d' };
@@ -671,9 +726,17 @@ function verAlertas() {
     if (x.act === 'FUMIGACION' && yo.lHa) { const L = ha * yo.lHa;
       return ' → <b>' + Math.round(L) + ' L de mezcla</b> (' + n1c(ha) + ' ha; ' + txtTanques(L) + ')'; }
     return ''; };
-  abrirPanel(`<button class="cerrar" onclick="cerrarPanel()">✕</button><h2>⚠ Pendientes de hoy</h2><div class="sub">Según las reglas de manejo de ${esc(yo.finca)}. Al anotar el trabajo, la alerta se quita.</div>
+  const fum = a.some(x => x.act === 'FUMIGACION' && x.est !== 'PRÓXIMO');
+  const { donde } = calcular(), veoGanado = misActs().includes('ENTRADA');
+  const tom = new Set(), ordenL = Object.keys(donde).sort((x, y) => { const sx = calcular().st; return diasEntre(sx[donde[y][0]].lotes[y].desde, sx[donde[x][0]].lotes[x].desde); });   // primero el lote que lleva más días
+  const sigTxt = veoGanado ? ordenL.map(l => { const p0 = donde[l][0], sg = sugeridos(l, 3, tom); if (sg[0]) tom.add(sg[0].n); const st0 = calcular().st[p0];
+      const dia = st0 && st0.lotes[l] ? diasEntre(st0.lotes[l].desde, hoyStr()) + 1 : '';
+      return `<div><span style="min-width:92px"><b style="background:${colorLote(l)};color:#fff;border-radius:8px;padding:2px 6px">${esc(l)}</b><br><small>en ${esc(corto(p0))}, día ${dia}</small></span><span>${sg.length ? sg.map(txtSug).join(' · ') : 'ningún potrero listo: todos ocupados, en retiro o con labores pendientes'}</span></div>`; }).join('') : '';
+  if (fum) setTimeout(() => avisoFumigar('avFum'), 0);
+  abrirPanel(`<button class="cerrar" onclick="cerrarPanel()">✕</button><h2>⚠ Pendientes de hoy</h2><div class="sub">Según las reglas de manejo de ${esc(yo.finca)}. Al anotar el trabajo, la alerta se quita.</div>${fum ? '<div id="avFum"></div>' : ''}
     <div class="hist">${a.map(x => `<div style="cursor:pointer" onclick="abrirPotrero('${esc(x.pot)}')"><b style="color:#fff;background:${col[x.est]};border-radius:8px;padding:3px 6px;font-size:12px;white-space:nowrap">${x.est}</b>
-      <span><b>${esc(x.pot)}</b>: ${x.est === '🛰 REVISAR' ? 'caída de vigor en la imagen satelital' : x.est === 'ENTRÓ EN RETIRO' ? 'entró ganado antes de terminar el retiro' : esc(VERBO[x.act] || x.act.toLowerCase()) + ' · día ' + x.d}${x.est === 'ENTRÓ EN RETIRO' || x.est === '🛰 REVISAR' ? '' : x.est === 'VENCIDO' ? ' (plazo hasta el día ' + x.pol.fin + ')' : x.est === 'PRÓXIMO' ? ' (desde el día ' + x.pol.ini + ')' : ''}${x.est === '🛰 REVISAR' || x.est === 'ENTRÓ EN RETIRO' ? '' : cant(x)}<br><small style="color:#666">${esc(desc(x))}</small></span></div>`).join('') || 'No hay pendientes para su oficio. ✔'}</div>`);
+      <span><b>${esc(x.pot)}</b>: ${x.est === '🛰 REVISAR' ? 'caída de vigor en la imagen satelital' : x.est === 'ENTRÓ EN RETIRO' ? 'entró ganado antes de terminar el retiro' : esc(VERBO[x.act] || x.act.toLowerCase()) + ' · día ' + x.d}${x.est === 'ENTRÓ EN RETIRO' || x.est === '🛰 REVISAR' ? '' : x.est === 'VENCIDO' ? ' (plazo hasta el día ' + x.pol.fin + ')' : x.est === 'PRÓXIMO' ? ' (desde el día ' + x.pol.ini + ')' : ''}${x.est === '🛰 REVISAR' || x.est === 'ENTRÓ EN RETIRO' ? '' : cant(x)}${x.act === 'SALIDA' && veoGanado ? (() => { const l = Object.keys(calcular().st[x.pot].lotes)[0], sg = l ? sugeridos(l, 1) : []; return sg.length ? ' → pasar a ' + txtSug(sg[0]) : ''; })() : ''}<br><small style="color:#666">${esc(desc(x))}</small></span></div>`).join('') || 'No hay pendientes para su oficio. ✔'}</div>
+    ${sigTxt ? `<h2 style="margin-top:18px">🐄 Siguiente potrero sugerido</h2><div class="sub">El vacío con más días de descanso, ya fumigado y fuera del retiro, con las labores al día (entre paréntesis: días de descanso, altura medida y NDVI). La decisión es del encargado.</div><div class="hist">${sigTxt}</div>` : ''}`);
 }
 $('bAlertas').onclick = verAlertas;
 

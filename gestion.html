@@ -291,6 +291,7 @@ function vistaFinca() {
     </div>
   </div>
   ${cajaProd(r)}
+  <div class="dos">${cajaInsumos(r)}${cajaCuna(r)}</div>
   <div class="caja" style="margin-top:14px"><h3>Quién está anotando</h3><div class="scroll"><table>
     <tr><th>Persona</th><th>Último registro</th><th class="n">Últimos 7 días</th><th class="n">En el periodo</th><th>Qué anota</th></tr>
     ${r.gente.map(x => { const d = dias(x.ult, hoyStr()); return `<tr><td><b>${esc(x.per)}</b></td><td>${d >= 2 ? '<b style="color:var(--rojo)">hace ' + d + ' días</b>' : d === 1 ? 'ayer' : 'hoy'}</td><td class="n">${x.n7}</td><td class="n">${x.nP}</td><td class="sub">${Object.keys(x.acts).map(a => (NOMBRE[a] || a).toLowerCase() + ' ' + x.acts[a]).join(' · ')}</td></tr>`; }).join('') || '<tr><td class="sub">Nadie ha anotado todavía.</td></tr>'}
@@ -308,6 +309,38 @@ function vistaFinca() {
   $('buscar').oninput = e => { filtro = e.target.value; pintarTabla(r, cLote); };
   document.querySelectorAll('#capas button').forEach(b => b.onclick = () => { window._capa = b.dataset.c; document.querySelectorAll('#capas button').forEach(x => x.classList.toggle('sel', x === b)); pintarMapa(r, cLote); });
   pintarMapa(r, cLote);
+}
+/* Insumos aplicados por mes: sale de lo anotado (FERTILIZÓ, FUMIGÓ) × el área del potrero × las dosis de la hoja (CONFIG y RECETA FUMIGACION). */
+function cajaInsumos(r) {
+  const hoy = hoyStr(), m0 = hoy.slice(0, 7), dt = new Date(hoy + 'T12:00'); dt.setMonth(dt.getMonth() - 1);
+  const m1 = dt.toISOString().slice(0, 7), meses = [m0, m1];
+  const nomMes = m => ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'][Number(m.slice(5)) - 1] + ' ' + m.slice(0, 4);
+  const haDe = {}; r.st.filas.forEach(fl => haDe[fl.n] = fl.ha);
+  const t = {}; meses.forEach(m => t[m] = { nFe: 0, haFe: 0, bultos: 0, nFu: 0, haFu: 0, L: 0 });
+  r.st.ev.forEach(e => { const m = (e.fecha || '').slice(0, 7); if (!t[m]) return; const ha = haDe[e.pot] || 0;
+    if (e.act === 'FERTILIZACION' || e.act === 'ABONO') { t[m].nFe++; t[m].haFe += ha; t[m].bultos += Math.round(ha * (yo.bultosHa || 0) * 2) / 2; }
+    if (e.act === 'FUMIGACION') { t[m].nFu++; t[m].haFu += ha; t[m].L += ha * (yo.lHa || 0); } });
+  const rec = (yo.receta || []).filter(x => !/^(agua|completar)/i.test(x.p));
+  const cant = (v, u) => (u === 'ml' || u === 'g') && v >= 1000 ? n1(v / 1000) + ' ' + (u === 'ml' ? 'L' : 'kg') : n1(v) + ' ' + u;
+  return `<div class="caja" style="margin-top:14px"><h3>Insumos aplicados</h3><div class="scroll"><table>
+    <tr><th></th>${meses.map(m => `<th class="n">${nomMes(m)}${m === m0 ? ' (va)' : ''}</th>`).join('')}</tr>
+    <tr><td><b>Fertilizante granulado</b><br><span class="sub">potreros y hectáreas</span></td>${meses.map(m => `<td class="n"><b>${n1(t[m].bultos)} bultos</b><br><span class="sub">${t[m].nFe} · ${n1(t[m].haFe)} ha</span></td>`).join('')}</tr>
+    <tr><td><b>Mezcla de fumigación</b><br><span class="sub">potreros y hectáreas</span></td>${meses.map(m => `<td class="n"><b>${Math.round(t[m].L).toLocaleString('es-CO')} L</b><br><span class="sub">${t[m].nFu} · ${n1(t[m].haFu)} ha</span></td>`).join('')}</tr>
+    ${rec.map(x => `<tr><td>${esc(x.p)}</td>${meses.map(m => `<td class="n">${cant(x.d * t[m].L / 200, x.u)}</td>`).join('')}</tr>`).join('')}
+  </table></div><div class="sub" style="margin-top:6px">Calculado con lo que anotaron los operarios y las dosis actuales de la hoja (${n1(yo.bultosHa || 0)} bultos/ha; ${yo.lHa || 0} L de mezcla/ha; receta por cada 200 L). Sirve para cuadrar con el inventario de bodega.</div></div>`;
+}
+/* Cuña forrajera (idea de Pasture.io): potreros ordenados por la última altura medida (últimos 15 días). En kg de materia seca cuando se calibre con el plato medidor. */
+function cajaCuna(r) {
+  const hoy = hoyStr(), D = 15;
+  const f = r.st.filas.map(fl => { let a = null; fl.ev.forEach(e => { if (e.act === 'ALTURA' && dias(e.fecha, hoy) <= D) a = e; }); return { fl, a }; })
+    .filter(x => x.a).map(x => ({ n: x.fl.n, cm: Number(x.a.det) || 0, f: x.a.fecha, ocup: x.fl.ocup, est: x.fl.est })).sort((a, b) => b.cm - a.cm);
+  if (!f.length) return `<div class="caja" style="margin-top:14px"><h3>Cuña forrajera (altura del pasto)</h3><div class="sub">Todavía no hay mediciones de altura en los últimos ${D} días. Se anotan en la app de campo con el botón 📏 de cada potrero.</div></div>`;
+  const mx = Math.max(...f.map(x => x.cm), 30);
+  return `<div class="caja" style="margin-top:14px"><h3>Cuña forrajera · altura del pasto (últimos ${D} días)</h3>
+    <div class="scroll" style="max-height:420px">${f.map(x => `<div style="display:flex;align-items:center;gap:6px;margin:3px 0"><span style="min-width:96px;font-size:13px">${esc(x.n)}</span>
+      <div style="flex:1;background:#eee;border-radius:4px;height:16px"><div style="width:${x.cm / mx * 100}%;height:100%;border-radius:4px;background:${x.ocup ? '#1e88e5' : x.est === 'EN RETIRO' ? '#999' : '#2e9e44'}"></div></div>
+      <b style="min-width:52px;text-align:right">${x.cm} cm</b><span class="sub" style="min-width:42px">${fc(x.f)}</span></div>`).join('')}</div>
+    <div class="sub" style="margin-top:6px">Verde: descansando; azul: ocupado; gris: en retiro. Arriba los que tienen más pasto. Para pasarlo a kg de materia seca por hectárea hay que calibrar con lecturas del plato medidor.</div></div>`;
 }
 function cajaProd(r) {
   const p = r.pr;
