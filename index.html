@@ -200,20 +200,14 @@ function calcular() {
   return { st, donde };
 }
 function colorLote(c) { const l = (yo.lotes[yo.finca] || []).map(x => x.c); const i = l.indexOf(c); return COLORES_LOTE[(i < 0 ? l.length : i) % COLORES_LOTE.length]; }
-// colores del mapa de MANEJO por lo que toca hacer (Mauricio 27 dic): verde ocupado, rojo abonar, amarillo fumigar…
-const COL = { ocupado:'#00c853', abonar:'#e53935', fumigar:'#ffd600', sacar:'#ff6d00', sembrar:'#8d6e63', retiro:'#8e24aa', viejo:'#1e88e5', descanso:'#cfd8dc' };
-function colorPot(s, n, pe) {
+function colorPot(s, n) {
   if (modo !== 'MANEJO') { const d = sat[n] && sat[n][modo]; return d ? { f: d.col, o:.8 } : { f:'#9e9e9e', o:.2 }; }
-  const lotes = Object.keys(s.lotes), a = pe ? pe.acts : [];
-  if (a.includes('FERTILIZACION') || a.includes('ABONO')) return { f: COL.abonar, o:.7 };
-  if (a.includes('FUMIGACION')) return { f: COL.fumigar, o:.7 };
-  if (lotes.length && a.includes('SALIDA')) return { f: COL.sacar, o:.75 };
-  if (a.includes('SIEMBRA')) return { f: COL.sembrar, o:.7 };
-  if (lotes.length) return { f: COL.ocupado, o:.7 };
-  if (!s.sal) return { f:'#9e9e9e', o:.2 };
+  const lotes = Object.keys(s.lotes);
+  if (lotes.length) return { f: colorLote(lotes[0]), o: .75 };
+  if (!s.sal) return { f:'#9e9e9e', o:.25 };
   const d = diasEntre(s.sal, hoyStr()), D = yo.descanso || 45;
-  if (d > D) return { f: COL.viejo, o:.6 };          // pasó del máximo de descanso: toca entrar
-  return { f: COL.descanso, o:.3 };
+  if (d > D) return { f:'#f1c40f', o:.7 };          // pasó del máximo de descanso
+  return { f:'#27ae60', o:.25 + .45 * Math.min(d, D) / D };   // más verde entre más días descansa
 }
 
 /* ================== mapa ================== */
@@ -239,12 +233,12 @@ function pintar() {
     if (a.est === 'VENCIDO') q.est = 'VENCIDO';
     if (!q.acts.includes(a.act)) q.acts.push(a.act); });
   pots.forEach(p => {
-    const s = st[p.n];
+    const s = st[p.n], c = colorPot(s, p.n);
     const ll = p.c.map(x => [x[1], x[0]]);
     const rr = ret[p.n] && hoy < ret[p.n].hasta && !Object.keys(s.lotes).length ? ret[p.n] : null;
-    const pe = modo === 'MANEJO' ? pend[p.n] : null, c = colorPot(s, p.n, pe);
-    const pol = L.polygon(ll, { color: sel === p.n ? '#00e5ff' : rr ? COL.retiro : pe && pe.est === 'VENCIDO' ? '#b71c1c' : '#fff', weight: sel === p.n ? 5 : rr ? 3 : pe && pe.est === 'VENCIDO' ? 5 : 1.5, dashArray: rr && sel !== p.n ? '6 4' : null,
-      fillColor: rr && modo === 'MANEJO' ? COL.retiro : c.f, fillOpacity: rr && modo === 'MANEJO' ? .45 : c.o });
+    const pe = modo === 'MANEJO' ? pend[p.n] : null;
+    const pol = L.polygon(ll, { color: sel === p.n ? '#00e5ff' : rr ? '#c0392b' : pe ? (pe.est === 'VENCIDO' ? '#ff1744' : '#ff9100') : '#fff', weight: sel === p.n ? 5 : rr ? 3 : pe ? 5 : 1.5, dashArray: rr && sel !== p.n ? '6 4' : null,
+      fillColor: rr && modo === 'MANEJO' ? '#c0392b' : c.f, fillOpacity: rr && modo === 'MANEJO' ? .35 : c.o });
     pol.on('click', () => abrirPotrero(p.n));
     pol.addTo(capaPots);
     const lotes = Object.keys(s.lotes);
@@ -253,7 +247,7 @@ function pintar() {
     else if (lotes.length) html += lotes.map(l => '<b>' + esc(l) + (s.lotes[l].anim ? ' ' + s.lotes[l].anim : '') + '</b>').join('');
     else if (rr) html += '<b>🚫 ' + fCorta(rr.hasta) + '</b>';
     else if (s.sal) html += '<b>' + diasEntre(s.sal, hoyStr()) + ' d</b>';
-    if (pe) html += '<b style="background:' + (pe.est === 'VENCIDO' ? '#b71c1c' : '#e65100') + '">⚠ ' + pe.acts.map(x => ({ FERTILIZACION:'abonar', ABONO:'abonar', FUMIGACION:'fumigar', SALIDA:'sacar', ENTRADA:'meter ganado', SIEMBRA:'sembrar' }[x] || x.toLowerCase())).join(' y ') + '</b>';
+    if (pe && !lotes.length) html += '<b style="background:' + (pe.est === 'VENCIDO' ? '#ff1744' : '#ff9100') + '">⚠ ' + pe.acts.map(x => ({ FERTILIZACION:'abonar', ABONO:'abonar', FUMIGACION:'fumigar', SALIDA:'sacar', ENTRADA:'meter ganado', SIEMBRA:'sembrar' }[x] || x.toLowerCase())).join(' y ') + '</b>';
     if (zoom >= 16) L.marker(pol.getBounds().getCenter(), { icon: L.divIcon({ className:'etq', html, iconSize:[90,30], iconAnchor:[45,15] }), interactive:false }).addTo(capaPots);
   });
   pintarAlertas();
@@ -265,9 +259,8 @@ function pintar() {
       ESCALA_SAT[modo].cl.map(c => '<i style="background:' + c[0] + '"></i>' + c[1]).join(' ');
     return;
   }
-  const li = (c, t, b) => '<i style="background:' + c + (b || '') + '"></i>' + t;
-  $('leyenda').innerHTML = li(COL.ocupado, 'ocupado') + ' ' + li(COL.abonar, 'abonar') + ' ' + li(COL.fumigar, 'fumigar') + ' ' + li(COL.sacar, 'sacar lote') + ' ' + li(COL.sembrar, 'sembrar') +
-    '<br>' + li(COL.retiro + '99', 'no entrar', ';border:2px dashed ' + COL.retiro) + ' ' + li(COL.viejo, 'más de ' + D + ' d') + ' ' + li(COL.descanso, 'descansando') + ' ' + li('transparent', 'vencido', ';border:3px solid #b71c1c');
+  $('leyenda').innerHTML = lotes.map(l => '<i style="background:'+colorLote(l.c)+'"></i>'+esc(l.c)).join(' &nbsp;') +
+    '<br><i style="background:#27ae6066"></i>descansando (días) <i style="background:#f1c40f"></i>más de '+D+' d <i style="background:#c0392b66;border:2px dashed #c0392b"></i>no entrar <i style="border:3px solid #ff9100"></i>trabajo pendiente';
 }
 function encuadrar() {
   if (!pots.length) return;
