@@ -653,9 +653,15 @@ function verAlertas() {
   borrador = null;
   const a = alertas(false), col = { '🛰 REVISAR':'#6c3483', 'ENTRÓ EN RETIRO':'#7b241c', 'VENCIDO':'#c0392b', 'VENCE HOY':'#d35400', 'POR HACER':'#e67e22', 'PRÓXIMO':'#7f8c8d' };
   const desc = x => x.pol.txt || (VERBO[x.act] || x.act.toLowerCase()) + ' entre el día ' + x.pol.ini + ' y el ' + x.pol.fin + ' después de ' + ({SALIDA:'desocupar', ENTRADA:'entrar el ganado', SIEMBRA:'sembrar'}[x.pol.desde] || x.pol.desde.toLowerCase());
+  // cantidad a aplicar en el potrero (dosis generales de CONFIG): bultos para abonar, litros de mezcla para fumigar
+  const cant = x => { const p = pots.find(q => q.n === x.pot); if (!p || !p.m2) return ''; const ha = p.m2 / 10000;
+    if ((x.act === 'FERTILIZACION' || x.act === 'ABONO') && yo.bultosHa) return ' → <b>' + n1c(Math.round(ha * yo.bultosHa * 2) / 2) + ' bultos</b> (' + n1c(ha) + ' ha)';
+    if (x.act === 'FUMIGACION' && yo.lHa) { const L = ha * yo.lHa, tq = (yo.tanques && yo.tanques.length ? yo.tanques : [200, 400, 600]);
+      return ' → <b>' + Math.round(L) + ' L de mezcla</b> (' + n1c(ha) + ' ha; ' + tq.map(t => Math.ceil(L / t) + ' de ' + t + ' L').join(' · ') + ')'; }
+    return ''; };
   abrirPanel(`<button class="cerrar" onclick="cerrarPanel()">✕</button><h2>⚠ Pendientes de hoy</h2><div class="sub">Según las reglas de manejo de ${esc(yo.finca)}. Al anotar el trabajo, la alerta se quita.</div>
     <div class="hist">${a.map(x => `<div style="cursor:pointer" onclick="abrirPotrero('${esc(x.pot)}')"><b style="color:#fff;background:${col[x.est]};border-radius:8px;padding:3px 6px;font-size:12px;white-space:nowrap">${x.est}</b>
-      <span><b>${esc(x.pot)}</b>: ${x.est === '🛰 REVISAR' ? 'caída de vigor en la imagen satelital' : x.est === 'ENTRÓ EN RETIRO' ? 'entró ganado antes de terminar el retiro' : esc(VERBO[x.act] || x.act.toLowerCase()) + ' · día ' + x.d}${x.est === 'ENTRÓ EN RETIRO' || x.est === '🛰 REVISAR' ? '' : x.est === 'VENCIDO' ? ' (plazo hasta el día ' + x.pol.fin + ')' : x.est === 'PRÓXIMO' ? ' (desde el día ' + x.pol.ini + ')' : ''}<br><small style="color:#666">${esc(desc(x))}</small></span></div>`).join('') || 'No hay pendientes para su oficio. ✔'}</div>`);
+      <span><b>${esc(x.pot)}</b>: ${x.est === '🛰 REVISAR' ? 'caída de vigor en la imagen satelital' : x.est === 'ENTRÓ EN RETIRO' ? 'entró ganado antes de terminar el retiro' : esc(VERBO[x.act] || x.act.toLowerCase()) + ' · día ' + x.d}${x.est === 'ENTRÓ EN RETIRO' || x.est === '🛰 REVISAR' ? '' : x.est === 'VENCIDO' ? ' (plazo hasta el día ' + x.pol.fin + ')' : x.est === 'PRÓXIMO' ? ' (desde el día ' + x.pol.ini + ')' : ''}${x.est === '🛰 REVISAR' || x.est === 'ENTRÓ EN RETIRO' ? '' : cant(x)}<br><small style="color:#666">${esc(desc(x))}</small></span></div>`).join('') || 'No hay pendientes para su oficio. ✔'}</div>`);
 }
 $('bAlertas').onclick = verAlertas;
 

@@ -287,7 +287,7 @@ function vistaFinca() {
         <div class="sub">a tiempo ${c.ok} · antes ${c.antes} · tarde ${c.tarde} · no se hizo ${c.no}</div></div>`; }).join('') || '<div class="sub">No hay reglas cargadas en la hoja POLITICAS.</div>'}
       ${r.viol.length ? `<div style="background:#fbe9e7;border-radius:8px;padding:8px 10px;margin-top:6px"><b style="color:var(--rojo)">Entradas durante el retiro de 21 días tras fumigar: ${r.viol.length}</b><br><span class="sub">${r.viol.map(v => esc(v.pot) + ' (' + esc(v.lote) + ' el ' + fc(v.fecha) + ', fumigado ' + fc(v.fum) + ')').join(' · ')}</span></div>` : ''}
       <h3 style="margin-top:16px">Pendientes de hoy (${alertas.length})</h3>
-      <div class="scroll" style="max-height:220px"><table>${alertas.slice(0,60).map(a => `<tr><td><span class="chip" style="background:${a.est === '🛰 REVISAR' ? '#6c3483' : a.est === 'VENCIDO' ? '#b83227' : a.est === 'VENCE HOY' ? '#d9741c' : '#e2a21b'}">${a.est}</span></td><td><b>${esc(a.pot)}</b></td><td>${a.txt ? 'caída de vigor: ' + esc(a.txt) + '. Revisar en campo' : esc(VERBO[a.act] || a.act)}</td><td class="n">${a.txt ? 'hace ' + a.d + ' d' : 'día ' + a.d}</td></tr>`).join('') || '<tr><td class="sub">Sin pendientes.</td></tr>'}</table></div>
+      <div class="scroll" style="max-height:220px"><table>${alertas.slice(0,60).map(a => `<tr><td><span class="chip" style="background:${a.est === '🛰 REVISAR' ? '#6c3483' : a.est === 'VENCIDO' ? '#b83227' : a.est === 'VENCE HOY' ? '#d9741c' : '#e2a21b'}">${a.est}</span></td><td><b>${esc(a.pot)}</b></td><td>${a.txt ? 'caída de vigor: ' + esc(a.txt) + '. Revisar en campo' : esc(VERBO[a.act] || a.act) + (a.cant || '')}</td><td class="n">${a.txt ? 'hace ' + a.d + ' d' : 'día ' + a.d}</td></tr>`).join('') || '<tr><td class="sub">Sin pendientes.</td></tr>'}</table></div>
     </div>
   </div>
   ${cajaProd(r)}
@@ -340,7 +340,12 @@ function alertasHoy(r) {
     if (pol.act === 'ENTRADA' && fl.retiro) return;
     const d = dias(base.fecha, hoy);
     const est = d > pol.fin ? 'VENCIDO' : d === pol.fin ? 'VENCE HOY' : d >= pol.ini ? 'POR HACER' : null;
-    if (est) out.push({ pot: fl.n, act: pol.act, d, est });
+    if (!est) return;
+    // cantidad a aplicar (dosis generales de CONFIG)
+    let cant = '';
+    if (fl.ha && (pol.act === 'FERTILIZACION' || pol.act === 'ABONO') && yo.bultosHa) cant = ' → ' + n1(Math.round(fl.ha * yo.bultosHa * 2) / 2) + ' bultos';
+    if (fl.ha && pol.act === 'FUMIGACION' && yo.lHa) cant = ' → ' + Math.round(fl.ha * yo.lHa) + ' L de mezcla';
+    out.push({ pot: fl.n, act: pol.act, d, est, cant });
   }));
   // alerta satelital: el NDVI bajó 0,10 o más entre las dos últimas imágenes, sin pastoreo anotado entre esas fechas
   r.st.filas.forEach(fl => { const s = fl.sat && fl.sat.NDVI; if (!s || s.va === '' || s.va == null || !s.fa) return;
