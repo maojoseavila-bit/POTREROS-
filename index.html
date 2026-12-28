@@ -685,6 +685,7 @@ async function cargarFinca(encuadre) {
     const p = await llamar('potreros', yo.codigo, yo.finca);
     pots = p; LS.set('pots|' + yo.finca, p);
     if (!cache || encuadre) { pintar(); encuadrar(); }
+    if (!p.length) aviso(yo.finca + ' todavía no tiene mapa de potreros. Por ahora solo puede anotar la lluvia.', 9000);
     await actualizar(false);
   } catch (e) { if (!cache) aviso('Sin señal. Abra la app con señal la primera vez.', 5000); }
 }
