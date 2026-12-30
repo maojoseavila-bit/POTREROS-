@@ -129,7 +129,7 @@ const OFICIOS = {
 };
 function misActs() { const o = (yo.oficios && yo.oficios.length ? yo.oficios : ['TODOS']); const a = new Set(); o.forEach(x => (OFICIOS[x] || []).forEach(y => a.add(y))); a.add('OTRO'); return ['ENTRADA','SALIDA','FERTILIZACION','FUMIGACION','SIEMBRA','RIEGO','OTRO'].filter(x => a.has(x) && (x !== 'RIEGO' || tieneRiego())); }
 // riego: solo en las fincas que CONFIG RIEGO_FINCAS marca con riego
-function tieneRiego() { return (yo.riegoFincas || []).includes(yo.finca); }
+function tieneRiego() { const r = yo.riegoFincas || []; return r.includes('TODAS') || r.includes(yo.finca); }
 function veoLluvia() { const o = yo.oficios || []; return !o.length || o.includes('TODOS') || o.includes('PLUVIOMETRO'); }
 let verTodas = false, inicial = false;
 const INI = 'ESTADO INICIAL';
