@@ -48,7 +48,7 @@
   .bt span.ic { font-size:28px; } .bt span.ic svg { width:64px; height:44px; display:block; margin:0 auto 2px; } .sub svg { width:2em; height:1.4em; vertical-align:middle; background:#2e6b34; border-radius:5px; padding:1px 3px; } .bt small { font-weight:600; font-size:13px; opacity:.95; }
   .bt:active, .fab:active { transform:scale(.97); filter:brightness(.92); }
   .b-ent{background:#2e8b3e}.b-sal{background:#c0392b}.b-abo{background:#8d6e3f}.b-fer{background:#7b5ea7}
-  .b-fum{background:#d35400}.b-sie{background:#16a085}.b-otr{background:#5d6d7e}.b-llu{background:#2b8fbf}
+  .b-fum{background:#d35400}.b-sie{background:#16a085}.b-otr{background:#5d6d7e}.b-llu{background:#2b8fbf}.b-rie{background:#0277bd}
   .b-gris{background:#e7e7e7;color:#222}.b-ok{background:var(--verde)}
   .cerrar { float:right; border:0; background:#eee; border-radius:20px; font-size:20px; width:42px; height:42px; }
   .chips { display:flex; gap:8px; margin:8px 0 12px; flex-wrap:wrap; }
@@ -110,6 +110,7 @@ FERTILIZACION:`<svg viewBox="0 0 64 44"><path d="M14 4h20l-2 5c4 3 6 9 6 16 0 8-
 FUMIGACION:`<svg viewBox="0 0 64 44"><rect x="6" y="6" width="16" height="26" rx="5" fill="${W}"/><rect x="10" y="2" width="8" height="5" rx="1.5" fill="${W}"/><path d="M14 32v6h10l14-16h6" stroke="${W}" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/><g fill="${W}"><circle cx="50" cy="14" r="2"/><circle cx="55" cy="20" r="2"/><circle cx="50" cy="24" r="2"/><circle cx="58" cy="27" r="2"/><circle cx="54" cy="31" r="2"/><circle cx="59" cy="16" r="2"/></g></svg>`,
 SIEMBRA:`<svg viewBox="0 0 64 44"><path d="M32 38V20" stroke="${W}" stroke-width="3.5" stroke-linecap="round"/><path d="M32 22c-2-9-10-12-18-11 1 8 8 13 18 11z" fill="${W}"/><path d="M32 18c2-8 9-12 17-12-1 9-8 13-17 12z" fill="${W}"/><path d="M8 40h48" stroke="${W}" stroke-width="3.5" stroke-linecap="round"/><g fill="${W}"><circle cx="16" cy="34" r="2"/><circle cx="46" cy="34" r="2"/></g></svg>`,
 OTRO:`<svg viewBox="0 0 64 44"><path d="M38 6a9 9 0 0 0-8 12L12 36a3 3 0 0 0 4 4l18-18a9 9 0 0 0 12-8l-6 3-4-1-1-4 6-6z" fill="${W}"/></svg>`,
+RIEGO:`<svg viewBox="0 0 64 44"><path d="M32 4C26 14 18 22 18 30a14 14 0 0 0 28 0c0-8-8-16-14-26z" fill="${W}"/><path d="M26 30a6 6 0 0 0 6 6" stroke="#0277bd" stroke-width="3" fill="none" stroke-linecap="round"/></svg>`,
 LLUVIA:`<svg viewBox="0 0 64 44"><path d="M22 10h20l-3 6v22a3 3 0 0 1-3 3h-8a3 3 0 0 1-3-3V16z" fill="${W}"/><path d="M28 24h6M28 30h6M28 36h6" stroke="#000" stroke-width="2" opacity=".35"/><g fill="${W}"><path d="M10 6l-2 5a2 2 0 0 0 4 0z"/><path d="M52 4l-2 5a2 2 0 0 0 4 0z"/><path d="M54 18l-2 5a2 2 0 0 0 4 0z"/><path d="M10 20l-2 5a2 2 0 0 0 4 0z"/></g></svg>`
 };
 
@@ -118,15 +119,17 @@ const ACT = {
   ABONO:{t:'ABONÓ', ic:ICONS.FERTILIZACION, cl:'b-abo', cod:'A'}, FERTILIZACION:{t:'FERTILIZÓ / ABONÓ', ic:ICONS.FERTILIZACION, cl:'b-fer', cod:'FE'},
   FUMIGACION:{t:'FUMIGÓ', ic:ICONS.FUMIGACION, cl:'b-fum', cod:'FU'}, SIEMBRA:{t:'SEMBRÓ', ic:ICONS.SIEMBRA, cl:'b-sie'},
   OTRO:{t:'OTRO TRABAJO', ic:ICONS.OTRO, cl:'b-otr', cod:'O'}, LLUVIA:{t:'LLUVIA', ic:ICONS.LLUVIA, cl:'b-llu'},
-  ALTURA:{t:'ALTURA DEL PASTO', ic:'📏', cl:'b-sie'}
+  ALTURA:{t:'ALTURA DEL PASTO', ic:'📏', cl:'b-sie'}, RIEGO:{t:'REGÓ', ic:ICONS.RIEGO, cl:'b-rie'}
 };
 // qué botones ve primero cada oficio (hoja ACCESOS, columna OFICIOS; vacío = TODOS)
 const OFICIOS = {
   GANADERO:['ENTRADA','SALIDA'], TRACTORISTA:['SIEMBRA','FERTILIZACION','OTRO'], ABONADOR:['FERTILIZACION'],
-  FUMIGADOR:['FUMIGACION'], SEMBRADOR:['SIEMBRA'], PLUVIOMETRO:[],
-  TODOS:['ENTRADA','SALIDA','FERTILIZACION','FUMIGACION','SIEMBRA','OTRO']
+  FUMIGADOR:['FUMIGACION'], SEMBRADOR:['SIEMBRA'], PLUVIOMETRO:[], REGADOR:['RIEGO'],
+  TODOS:['ENTRADA','SALIDA','FERTILIZACION','FUMIGACION','SIEMBRA','RIEGO','OTRO']
 };
-function misActs() { const o = (yo.oficios && yo.oficios.length ? yo.oficios : ['TODOS']); const a = new Set(); o.forEach(x => (OFICIOS[x] || []).forEach(y => a.add(y))); a.add('OTRO'); return ['ENTRADA','SALIDA','FERTILIZACION','FUMIGACION','SIEMBRA','OTRO'].filter(x => a.has(x)); }
+function misActs() { const o = (yo.oficios && yo.oficios.length ? yo.oficios : ['TODOS']); const a = new Set(); o.forEach(x => (OFICIOS[x] || []).forEach(y => a.add(y))); a.add('OTRO'); return ['ENTRADA','SALIDA','FERTILIZACION','FUMIGACION','SIEMBRA','RIEGO','OTRO'].filter(x => a.has(x) && (x !== 'RIEGO' || tieneRiego())); }
+// riego: solo en las fincas que CONFIG RIEGO_FINCAS marca con riego
+function tieneRiego() { return (yo.riegoFincas || []).includes(yo.finca); }
 function veoLluvia() { const o = yo.oficios || []; return !o.length || o.includes('TODOS') || o.includes('PLUVIOMETRO'); }
 let verTodas = false, inicial = false;
 const INI = 'ESTADO INICIAL';
@@ -336,6 +339,7 @@ function txtEvento(e) {
   if (e.act === 'OTRO') return 'Otro: ' + (e.det || '').toLowerCase();
   if (e.act === 'LLUVIA') return 'Lluvia ' + String(e.mm).replace('.', ',') + ' mm';
   if (e.act === 'ALTURA') return 'Altura del pasto ' + (e.det || '?') + ' cm';
+  if (e.act === 'RIEGO') return 'Regó' + (e.det ? ' ' + String(e.det).replace('.', ',') + ' mm' : '');
   return a.t.charAt(0) + a.t.slice(1).toLowerCase() + (e.det ? ': ' + e.det.toLowerCase() : '');
 }
 function abrirPotrero(n) {
@@ -358,10 +362,10 @@ function abrirPotrero(n) {
       <button class="chip" style="width:100%;margin-top:10px" onclick="inicial=false;abrirPotrero(sel)">Salir del estado inicial</button>` : `
     <div class="pregunta">¿Qué hizo hoy en este potrero?</div>
     <div class="rej">
-      ${(verTodas ? Object.keys(ACT).filter(a => a !== 'LLUVIA' && a !== 'ABONO' && a !== 'ALTURA') : misActs()).map(a => `<button class="bt ${ACT[a].cl}" onclick="iniciar('${a}')"><span class="ic">${ACT[a].ic}</span>${ACT[a].t}</button>`).join('')}
+      ${(verTodas ? Object.keys(ACT).filter(a => a !== 'LLUVIA' && a !== 'ABONO' && a !== 'ALTURA' && (a !== 'RIEGO' || tieneRiego())) : misActs()).map(a => `<button class="bt ${ACT[a].cl}" onclick="iniciar('${a}')"><span class="ic">${ACT[a].ic}</span>${ACT[a].t}</button>`).join('')}
       <button class="bt b-gris" onclick="cerrarPanel()"><span class="ic">↩</span>VOLVER</button>
     </div>
-    ${!verTodas && misActs().length < 6 ? `<button class="chip" style="width:100%;margin-top:10px" onclick="verTodas=true;abrirPotrero(sel)">Otra actividad ▾</button>` : ''}
+    ${!verTodas && misActs().length < (tieneRiego() ? 7 : 6) ? `<button class="chip" style="width:100%;margin-top:10px" onclick="verTodas=true;abrirPotrero(sel)">Otra actividad ▾</button>` : ''}
     <button class="chip" style="width:100%;margin-top:10px;font-size:18px" onclick="iniciar('ALTURA')">📏 Medir altura del pasto${s.ult.ALTURA ? ' · última: ' + esc(s.ult.ALTURA.det) + ' cm el ' + fCorta(s.ult.ALTURA.fecha) : ''}</button>`}
     ${h.length ? '<div class="hist"><b>Historial</b>' + h.map(e => `<div><span class="f">${fCorta(e.fecha)}</span>${esc(txtEvento(e))}${e.per ? ' <span style="color:#888">· ' + esc(e.per) + '</span>' : ''}${e.enviado === false ? ' <span class="pend">⏳</span>' : ''}</div>`).join('') + '</div>' : ''}`);
 }
@@ -399,6 +403,7 @@ function iniciar(act) {
     return pantalla('¿Qué trabajo hizo?', '<div class="rej">' + ops.map(o => `<button class="bt b-otr" onclick="${o === 'OTRO' ? "pedirTexto('Escriba o dicte qué hizo')" : `borrador.det='${esc(o)}';confirmar()`}">${esc(o)}</button>`).join('') + '</div>'); }
   if (act === 'ALTURA') return pantalla('📏 ¿Qué altura tiene el pasto en ' + esc(sel) + '?<br><small style="font-weight:400">Mida con la regla en varios puntos y tome la altura más común</small>',
     '<div class="rej tres">' + [5,10,15,20,25,30,35,40,50].map(c => `<button class="bt b-sie" style="min-height:70px;font-size:24px" onclick="borrador.det='${c}';confirmar()">${c} cm</button>`).join('') + '</div>');
+  if (act === 'RIEGO') { pantalla('💧 ¿Cuántos milímetros regó en ' + esc(sel) + '?<br><small style="font-weight:400">1 mm = 1 litro por m² = 10 m³ por hectárea</small>', '<div id="sugRiego"></div><div class="rej tres">' + [5,10,15,20,25,30,40,50].map(h => `<button class="bt b-rie" style="min-height:70px;font-size:24px" onclick="borrador.det='${h}';confirmar()">${h} mm</button>`).join('') + `<button class="bt b-gris" style="min-height:70px" onclick="borrador.det='';confirmar()">NO SÉ</button>` + '</div>'); sugerirRiego(sel, 'sugRiego'); return; }
   if (act === 'LLUVIA') { borrador.pot = '';
     const ya = evTodos().filter(e => e.act === 'LLUVIA' && e.fecha === hoyStr());
     const r = pasoNumero('🌧 ¿Cuántos milímetros marcó el pluviómetro?', 'mm', true);
@@ -698,6 +703,43 @@ async function climaHoras() {
     if (!r.ok) throw 0; d = await r.json(); d._leido = Date.now(); LS.set('climaH|' + yo.finca, d);
   } catch (e) {}
   return d;
+}
+/* Sugerencia de riego: balance de agua de los últimos 7 días.
+   Consumo del pasto = evapotranspiración de referencia (ET0, Open-Meteo, FAO-56) × Kc (CONFIG RIEGO_KC).
+   Se resta la lluvia (pluviómetro de la finca si se anotó ese día; si no, la del modelo) y el riego anotado en el potrero.
+   El NDMI del satélite y la lluvia anunciada para 2 días solo matizan el consejo. Lámina en mm: 1 mm = 10 m³ por ha. */
+async function climaRiego() {
+  let d = LS.get('climaR|' + yo.finca, null);
+  if (d && Date.now() - d._leido < 3 * 3600000) return d;
+  const b = L.latLngBounds([]); pots.forEach(p => p.c.forEach(x => b.extend([x[1], x[0]]))); if (!b.isValid()) return d; const c = b.getCenter();
+  try {
+    const r = await fetch('https://api.open-meteo.com/v1/forecast?latitude=' + c.lat.toFixed(4) + '&longitude=' + c.lng.toFixed(4) +
+      '&daily=et0_fao_evapotranspiration,precipitation_sum&past_days=7&forecast_days=3&timezone=America%2FBogota');
+    if (!r.ok) throw 0; d = await r.json(); d._leido = Date.now(); LS.set('climaR|' + yo.finca, d);
+  } catch (e) {}
+  return d;
+}
+async function sugerirRiego(pot, div) {
+  const el = $(div); if (!el) return;
+  el.innerHTML = '<div class="sub">Calculando cuánta agua le falta…</div>';
+  const d = await climaRiego(); if (!$(div)) return;
+  if (!d || !d.daily) { el.innerHTML = '<div class="estado" style="background:#eee">Sin señal: no se pudo calcular la sugerencia. Anote igual lo que regó.</div>'; return; }
+  const kc = yo.riegoKc || 0.95, hoy = hoyStr(), ev = evTodos(), n1 = x => String(Math.round(x * 10) / 10).replace('.', ',');
+  const pluv = {}; ev.filter(e => e.act === 'LLUVIA').forEach(e => pluv[e.fecha] = Math.max(pluv[e.fecha] || 0, Number(e.mm) || 0));
+  const regado = {}; ev.filter(e => e.act === 'RIEGO' && e.pot === pot).forEach(e => regado[e.fecha] = (regado[e.fecha] || 0) + (Number(String(e.det).replace(',', '.')) || 0));
+  let consumo = 0, lluvia = 0, riego = 0, prox = 0;
+  d.daily.time.forEach((f, i) => {
+    if (f < hoy) { consumo += (d.daily.et0_fao_evapotranspiration[i] || 0) * kc; lluvia += f in pluv ? pluv[f] : (d.daily.precipitation_sum[i] || 0); riego += regado[f] || 0; }
+    else if (f > hoy) prox += d.daily.precipitation_sum[i] || 0;
+  });
+  const falta = Math.max(0, consumo - lluvia - riego);
+  const sN = ((sat[pot] || {}).NDMI) || null, satTxt = sN && diasEntre(sN.f, hoy) <= 10 ? 'El satélite (' + fCorta(sN.f) + ') lo ve: ' + String(sN.e).toLowerCase() + '.' : '';
+  const ha = ((pots.find(p => p.n === pot) || {}).m2 || 0) / 10000;
+  let msg, col;
+  if (falta < 5) { msg = '🌿 No necesita riego: la lluvia de la semana alcanzó para lo que consumió el pasto.'; col = '#e3f6e8'; }
+  else if (prox >= falta) { msg = '🌧 Le faltan unos <b>' + Math.round(falta) + ' mm</b>, pero se anuncian ' + Math.round(prox) + ' mm de lluvia en 2 días: mejor esperar.'; col = '#fff3cd'; }
+  else { msg = '💧 Sugerido: regar unos <b>' + Math.round(falta) + ' mm</b> (' + Math.round(falta * 10).toLocaleString('es-CO') + ' m³/ha' + (ha ? '; ' + Math.round(falta * 10 * ha).toLocaleString('es-CO') + ' m³ en este potrero' : '') + ').'; col = '#e1f0fb'; }
+  el.innerHTML = `<div class="estado" style="background:${col};margin-bottom:10px">${msg}<br><small>Últimos 7 días: el pasto consumió ${Math.round(consumo)} mm, llovió ${Math.round(lluvia)} mm${riego ? ', se regaron ' + Math.round(riego) + ' mm' : ''}. ${satTxt}</small></div>`;
 }
 async function avisoFumigar(div) {
   const d = await climaHoras(); const el = $(div); if (!el) return;
