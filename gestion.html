@@ -291,6 +291,7 @@ function vistaFinca() {
     </div>
   </div>
   ${cajaProd(r)}
+  ${cajaLotes(r, cLote)}
   <div class="dos">${cajaInsumos(r)}${cajaCuna(r)}</div>
   <div class="caja" style="margin-top:14px"><h3>Quién está anotando</h3><div class="scroll"><table>
     <tr><th>Persona</th><th>Último registro</th><th class="n">Últimos 7 días</th><th class="n">En el periodo</th><th>Qué anota</th></tr>
@@ -341,6 +342,28 @@ function cajaCuna(r) {
       <div style="flex:1;background:#eee;border-radius:4px;height:16px"><div style="width:${x.cm / mx * 100}%;height:100%;border-radius:4px;background:${x.ocup ? '#1e88e5' : x.est === 'EN RETIRO' ? '#999' : '#2e9e44'}"></div></div>
       <b style="min-width:52px;text-align:right">${x.cm} cm</b><span class="sub" style="min-width:42px">${fc(x.f)}</span></div>`).join('')}</div>
     <div class="sub" style="margin-top:6px">Verde: descansando; azul: ocupado; gris: en retiro. Arriba los que tienen más pasto. Para pasarlo a kg de materia seca por hectárea hay que calibrar con lecturas del plato medidor.</div></div>`;
+}
+/* Peso y leche por lote (grupo de InterHerd, hoja VACAS de APP SERVICIOS, solo lectura).
+   Carga en kg de peso vivo: peso promedio del lote × animales. Por ha de la finca y, para el lote, por ha del potrero donde está hoy. */
+function cajaLotes(r, cLote) {
+  const ls = (yo.lotes[r.f] || []).filter(l => l.anim);
+  if (!ls.length || !ls.some(l => l.peso || l.leche)) return `<div class="caja" style="margin-top:14px"><h3>Peso y leche por lote</h3><div class="sub">Sin pesos ni controles de leche en InterHerd para esta finca.</div></div>`;
+  const donde = {}; r.st.filas.forEach(fl => Object.keys(fl.lotes).forEach(l => donde[l] = fl));
+  const fmt = v => Math.round(v).toLocaleString('es-CO');
+  const fAA = d => d ? d.slice(8, 10) + '/' + d.slice(5, 7) + '/' + d.slice(2, 4) : '';
+  const fRango = (a, b) => !b ? '' : a && a !== b ? 'pesajes del ' + fAA(a) + ' al ' + fAA(b) : 'pesaje ' + fAA(b);
+  const kgL = l => l.peso ? l.peso * l.anim : 0, tot = ls.reduce((s, l) => s + kgL(l), 0);
+  const sinPeso = ls.filter(l => !l.peso).map(l => l.c);
+  const ord = ls.filter(l => l.leche), vOrd = ord.reduce((s, l) => s + l.lecheN, 0), lProm = vOrd ? ord.reduce((s, l) => s + l.leche * l.lecheN, 0) / vOrd : NaN;
+  return `<div class="caja" style="margin-top:14px"><h3>Peso y leche por lote (InterHerd)</h3>
+    <div class="kpis">${kpi(fmt(tot / 1000) + ' t', 'peso vivo en la finca')}${kpi(r.ha ? fmt(tot / r.ha) : '–', 'kg de peso vivo por ha (área total)')}${kpi(isFinite(lProm) ? n1(lProm) : '–', 'kg de leche por vaca lactando (último control)')}</div>
+    <div class="scroll" style="margin-top:8px"><table>
+    <tr><th>Lote</th><th>Potrero hoy</th><th class="n">Animales</th><th class="n">Lactando</th><th class="n">Leche kg/vaca</th><th class="n">Esperada</th><th class="n">Peso prom.</th><th class="n">Peso vivo total</th><th class="n">kg PV/ha en el potrero</th></tr>
+    ${ls.map(l => { const fl = donde[l.c], dens = fl && fl.ha && l.peso ? kgL(l) / fl.ha : null, dif = l.leche && l.esperada ? l.leche / l.esperada : null;
+      return `<tr><td><span class="chip" style="background:${cLote(l.c)}">${esc(l.c)}</span></td><td>${fl ? esc(fl.n) : '<span class="sub">—</span>'}</td><td class="n">${l.anim}</td><td class="n">${l.lact || ''}</td>
+      <td class="n">${l.leche ? '<b style="color:' + (dif != null && dif < .9 ? 'var(--rojo)' : 'inherit') + '">' + n1(l.leche) + '</b>' + (l.lecheF ? '<br><span class="sub">control ' + fAA(l.lecheF) + '</span>' : '') : ''}</td><td class="n">${l.esperada ? n1(l.esperada) : ''}</td>
+      <td class="n">${l.peso ? fmt(l.peso) + ' kg' : ''}${l.peso ? '<br><span class="sub">' + (l.pesoN < l.anim ? l.pesoN + ' pesadas · ' : '') + fRango(l.pesoDe, l.pesoA) + '</span>' : ''}</td><td class="n">${l.peso ? fmt(kgL(l)) + ' kg' : ''}</td><td class="n">${dens ? fmt(dens) : ''}</td></tr>`; }).join('')}
+    </table></div><div class="sub" style="margin-top:6px">Datos de InterHerd (último pesaje y último control de cada animal; debajo, las fechas). Si los pesajes son viejos, el promedio también. Peso vivo total = peso promedio de las pesadas × animales del lote. En rojo, leche más de 10 % por debajo de la esperada. Los litros por hectárea siguen saliendo del control diario.${sinPeso.length ? ' Sin pesos: ' + sinPeso.map(esc).join(', ') + '.' : ''}</div></div>`;
 }
 function cajaProd(r) {
   const p = r.pr;

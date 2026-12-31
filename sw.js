@@ -1,4 +1,4 @@
-const CACHE = 'potreros-v22', FOTOS = 'potreros-fotos';   // solo se tocan cachés propios (el sitio es el mismo de la app de servicios)
+const CACHE = 'potreros-v23', FOTOS = 'potreros-fotos';   // solo se tocan cachés propios (el sitio es el mismo de la app de servicios)
 const ARCHIVOS = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png', './lib/leaflet.js', './lib/leaflet.css'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ARCHIVOS)).then(() => self.skipWaiting()));
